@@ -1,0 +1,51 @@
+--- a/lib/providers/actions/common.dart
++++ b/lib/providers/actions/common.dart
+@@ -218,6 +218,18 @@
+     if (data != null) {
+       final context = globalState.navigatorKey.currentContext!;
+       final notes = _releaseSpan(context, data['body'] as String?);
++      if (const bool.fromEnvironment('NIX_PACKAGE')) {
++        await dialogs.showAlert(
++          title: currentAppLocalizations.checkUpdate,
++          message: TextSpan(
++            text: "FlClashX ${data['tag_name']} is available upstream. "
++                'Update FlClashX through Nix. If installed through NixOS, '
++                'update the package source or flake input and rebuild.',
++            children: [notes],
++          ),
++        );
++        return;
++      }
+       final platform = await _updatePlatform();
+       final required = data['_required'] == true;
+       final downloader = UpdateDownloader(root: _updateCacheRoot);
+--- a/lib/common/system.dart
++++ b/lib/common/system.dart
+@@ -540,7 +540,15 @@
+   /// pkexec and sudo both name the requesting user to the installer, which is
+   /// where the unit takes the account it grants the Helper socket to.
+   @visibleForTesting
+-  Future<bool> installService() {
++  Future<bool> installService() async {
++    if (const bool.fromEnvironment('NIX_PACKAGE')) {
++      commonPrint.log(
++        'FlClashX Helper is managed by NixOS. Enable programs.flclashx.tun '
++        'and check flclashx-helper.service.',
++        logLevel: LogLevel.warning,
++      );
++      return false;
++    }
+     return linuxElevation.elevate([appPath.helperPath, 'install']);
+   }
+ }
+--- a/lib/common/protocol.dart
++++ b/lib/common/protocol.dart
+@@ -104,6 +104,8 @@
+   }
+ 
+   Future<void> registerLinux(List<String> schemes) async {
++    // The Nix package ships an XDG entry that launches the packaged wrapper.
++    if (const bool.fromEnvironment('NIX_PACKAGE')) return;
+     final env = Platform.environment;
+     final home = env['HOME'];
+     if (home == null || home.isEmpty) {

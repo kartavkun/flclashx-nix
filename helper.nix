@@ -9,6 +9,8 @@ rustPlatform.buildRustPackage {
   version = "0.5.12";
 
   inherit src;
+  patches = [ ./pkgs/flclashx/patches/nix-managed-helper.patch ];
+  env.FLCLASHX_NIX_MANAGED = "1";
 
   cargoRoot = "services/helper";
   buildAndTestSubdir = "services/helper";

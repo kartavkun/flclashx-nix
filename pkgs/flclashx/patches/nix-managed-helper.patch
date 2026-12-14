@@ -1,0 +1,47 @@
+--- a/services/helper/src/service/linux.rs
++++ b/services/helper/src/service/linux.rs
+@@ -29,6 +29,7 @@
+ #[derive(Debug, PartialEq, Eq)]
+ enum ServiceCommand {
+     Run,
++    PrintCoreSha256,
+     Install,
+     Uninstall,
+ }
+@@ -42,6 +43,15 @@
+ pub fn main() -> Result<()> {
+     match service_command(std::env::args_os().skip(1))? {
+         ServiceCommand::Run => run_service(),
++        ServiceCommand::PrintCoreSha256 => {
++            println!("{}", super::hub::EXPECTED_CORE_SHA256);
++            Ok(())
++        }
++        ServiceCommand::Install | ServiceCommand::Uninstall
++            if option_env!("FLCLASHX_NIX_MANAGED").is_some() =>
++        {
++            bail!("FlClashX Helper is managed through NixOS configuration");
++        }
+         ServiceCommand::Install => install_service(),
+         ServiceCommand::Uninstall => uninstall_service(),
+     }
+@@ -51,6 +61,9 @@
+     let mut args = args.into_iter();
+     let command = match args.next().as_deref() {
+         None => ServiceCommand::Run,
++        Some(value) if value == OsStr::new("--print-core-sha256") => {
++            ServiceCommand::PrintCoreSha256
++        }
+         Some(value) if value == OsStr::new("install") => ServiceCommand::Install,
+         Some(value) if value == OsStr::new("uninstall") => ServiceCommand::Uninstall,
+         Some(value) => bail!("unknown helper command: {}", value.to_string_lossy()),
+--- a/services/helper/src/service/hub.rs
++++ b/services/helper/src/service/hub.rs
+@@ -46,7 +46,7 @@
+ const PROTOCOL_VERSION: &str = "8";
+ #[cfg(not(windows))]
+ const PROTOCOL_VERSION: &str = "6";
+-const EXPECTED_CORE_SHA256: &str = env!("CORE_SHA256");
++pub(super) const EXPECTED_CORE_SHA256: &str = env!("CORE_SHA256");
+ const LOG_CAPACITY: usize = 100;
+ const MAX_REQUEST_BODY_BYTES: u64 = 4096;
+ const CORE_EXIT_TIMEOUT: Duration = Duration::from_millis(1500);
